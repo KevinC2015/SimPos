@@ -1,0 +1,111 @@
+# TIGER recommender: encoder-decoder (T5) generative retrieval over semantic IDs.
+#
+# Follows the TIGER paper protocol: Amazon Reviews 2023 with k-core filtering, leave-one-out split,
+# full-item-set ranking, max_seq_len=50, plain Adam at lr=1e-4.
+#
+# Usage:
+#   python -m genrec.trainers.recommender_trainer config/recommender/tiger.gin --category All_Beauty
+#
+# Switch tokenizer with a single override (the checkpoint paths for both are
+# bound below; only the selected one is read):
+#   --gin "AmazonSeqDataset.tokenizer='rqvae'"
+
+include "config/base.gin"
+
+import genrec.data.amazon
+import genrec.models.tiger
+
+# =============================================================================
+# Backbone
+# =============================================================================
+train_recommender.model_type = 'tiger'
+train_recommender.num_layers = 4
+train_recommender.num_decoder_layers = 4
+train_recommender.d_model = 128
+train_recommender.d_ff = 1024
+train_recommender.num_heads = 6
+train_recommender.d_kv = 64
+train_recommender.dropout_rate = 0.1
+train_recommender.feed_forward_proj = 'relu'
+
+# Position encoding for the backbone:
+#   'original' -> backbone default (TIGER: T5 relative bias)
+#   'simpos'    -> fixed additive bias on item and code-depth distance:
+#                 bias(q,k) = -simpos_item_slope * |item_q - item_k|
+#                              -simpos_depth_slope * |depth_q - depth_k|
+# Set simpos_depth_slope=0 for item-distance-only SimPos.
+# SimPos disables T5's relative bias and adds no learned parameters.
+train_recommender.position_encoding = 'original'
+train_recommender.simpos_item_slope = 0.25
+train_recommender.simpos_depth_slope = 0.05
+
+# =============================================================================
+# Training
+# =============================================================================
+train_recommender.epochs = 200
+train_recommender.learning_rate = 3e-4
+train_recommender.weight_decay = 0.0
+# CUDA BF16 autocast for both training and beam-search inference.
+train_recommender.bf16 = True
+train_recommender.batch_size = 256
+train_recommender.infer_batch_size = 96
+train_recommender.lr_schedule = 'none'      # 'none' or 'cosine'
+train_recommender.num_warmup_steps = 0
+
+# Batch layout. pad_to_multiple pads each batch to its own maximum history length
+# rounded up to this multiple instead of the global maximum; length_bucketing
+# additionally groups similar-length samples. Both are off by default.
+train_recommender.pad_to_multiple = None
+train_recommender.length_bucketing = False
+
+# =============================================================================
+# Semantic IDs
+# =============================================================================
+# SEM_ID_DIM is N_CODEBOOK + 1 because ADD_DISAMBIGUATION appends a
+# collision-breaking code; see config/base.gin. The trainer validates they agree.
+train_recommender.codebook_size = %CODEBOOK_SIZE
+train_recommender.sem_id_dim = %SEM_ID_DIM
+train_recommender.max_seq_len = 50
+
+# =============================================================================
+# Dataset and tokenizer
+# =============================================================================
+train_recommender.dataset = @AmazonSeqDataset
+train_recommender.dataset_folder = %DATASET_ROOT
+
+AmazonSeqDataset.category = "{category}"
+AmazonSeqDataset.k_core = %K_CORE
+AmazonSeqDataset.encoder_model_name = %ITEM_ENCODER
+AmazonSeqDataset.item_text_profile = %ITEM_TEXT_PROFILE
+AmazonSeqDataset.n_codebook = %N_CODEBOOK
+AmazonSeqDataset.codebook_size = %CODEBOOK_SIZE
+AmazonSeqDataset.add_disambiguation = %ADD_DISAMBIGUATION
+
+# Which quantizer produces the codes: 'rqkmeans' or 'rqvae'.
+AmazonSeqDataset.tokenizer = 'rqkmeans'
+AmazonSeqDataset.pretrained_rqvae_path = "out/rqvae/{category}/checkpoint_epoch_4999.pt"
+AmazonSeqDataset.rqkmeans_path = "out/rqkmeans/{category}/rqkmeans.pt"
+
+# RQ-VAE encoder geometry; must match the checkpoint above.
+AmazonSeqDataset.rqvae_input_dim = None
+AmazonSeqDataset.rqvae_embed_dim = 32
+AmazonSeqDataset.rqvae_hidden_dims = [512, 256, 128, 64]
+
+# =============================================================================
+# Evaluation
+# =============================================================================
+# 'static'   -> constrained beam search over the full catalog trie (default)
+# 'original' -> Tiger-style partition-constrained beam search
+train_recommender.decoding_strategy = 'static'
+train_recommender.beam_size = 30
+train_recommender.early_stop_patience = 10
+train_recommender.eval_valid_every_n_epochs = 1
+train_recommender.eval_test_every_epoch = 2
+
+# =============================================================================
+# Output and logging
+# =============================================================================
+train_recommender.save_dir_root = "out/tiger/{category}/"
+train_recommender.wandb_logging = False
+train_recommender.wandb_project = "genrec_tiger_{category}"
+train_recommender.wandb_log_interval = 10

@@ -1,0 +1,38 @@
+# RQ-KMeans semantic-ID tokenizer (residual K-means on item embeddings).
+#
+# Fits in minutes with no neural network. Writes
+# out/rqkmeans/<category>/rqkmeans.pt.
+#
+# Usage:
+#   python -m genrec.trainers.rqkmeans_trainer config/tokenizer/rqkmeans.gin --category All_Beauty
+
+include "config/base.gin"
+
+import genrec.data.amazon
+
+# =============================================================================
+# Quantizer
+# =============================================================================
+fit_rqkmeans.n_layers = %N_CODEBOOK
+fit_rqkmeans.codebook_size = %CODEBOOK_SIZE
+fit_rqkmeans.random_state = 42
+fit_rqkmeans.max_iter = 100
+fit_rqkmeans.batch_size = 4096
+
+# =============================================================================
+# Dataset / encoder
+# =============================================================================
+fit_rqkmeans.dataset = @AmazonItemDataset
+fit_rqkmeans.dataset_folder = %DATASET_ROOT
+fit_rqkmeans.encoder_model_name = %ITEM_ENCODER
+
+AmazonItemDataset.category = "{category}"
+AmazonItemDataset.k_core = %K_CORE
+AmazonItemDataset.encoder_model_name = %ITEM_ENCODER
+AmazonItemDataset.item_text_profile = %ITEM_TEXT_PROFILE
+
+# =============================================================================
+# Output
+# =============================================================================
+fit_rqkmeans.save_dir_root = "out/rqkmeans/{category}"
+fit_rqkmeans.seed = 42

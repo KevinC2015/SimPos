@@ -1,0 +1,64 @@
+# RQ-VAE semantic-ID tokenizer (learned residual-quantized autoencoder).
+#
+# The neural tokenizer: it trains with SGD. Writes
+# out/rqvae/<category>/checkpoint_epoch_<N>.pt.
+#
+# Usage:
+#   python -m genrec.trainers.rqvae_trainer config/tokenizer/rqvae.gin --category All_Beauty
+
+include "config/base.gin"
+
+import genrec.data.amazon
+import genrec.tokenizers.rqvae
+
+# =============================================================================
+# Training (epoch-based with warmup)
+# =============================================================================
+fit_rqvae.epochs = 5000
+fit_rqvae.warmup_epochs = 50
+fit_rqvae.learning_rate = 0.001
+fit_rqvae.weight_decay = 0.0001
+fit_rqvae.batch_size = 1024
+
+# =============================================================================
+# Architecture
+# =============================================================================
+# Inferred from the selected encoder cache (768 for Sentence-T5/Gemma, 1024 for Qwen).
+fit_rqvae.vae_input_dim = None
+fit_rqvae.vae_n_cat_feats = 0
+fit_rqvae.vae_hidden_dims = [512, 256, 128, 64]
+fit_rqvae.vae_embed_dim = 32
+fit_rqvae.vae_codebook_size = %CODEBOOK_SIZE
+fit_rqvae.vae_n_layers = %N_CODEBOOK
+fit_rqvae.vae_codebook_normalize = False
+fit_rqvae.vae_sim_vq = False
+
+# Quantization mode: straight-through estimator, with Sinkhorn on the last layer
+# to spread usage over the final codebook.
+fit_rqvae.vae_codebook_mode = %genrec.tokenizers.rqvae.QuantizeForwardMode.STE
+fit_rqvae.vae_codebook_last_layer_mode = %genrec.tokenizers.rqvae.QuantizeForwardMode.SINKHORN
+fit_rqvae.commitment_weight = 0.25
+
+# =============================================================================
+# Dataset / encoder
+# =============================================================================
+fit_rqvae.dataset = @AmazonItemDataset
+fit_rqvae.dataset_folder = %DATASET_ROOT
+fit_rqvae.encoder_model_name = %ITEM_ENCODER
+
+AmazonItemDataset.category = "{category}"
+AmazonItemDataset.k_core = %K_CORE
+AmazonItemDataset.encoder_model_name = %ITEM_ENCODER
+AmazonItemDataset.item_text_profile = %ITEM_TEXT_PROFILE
+
+# =============================================================================
+# Checkpointing and logging
+# =============================================================================
+fit_rqvae.save_every_epochs = 5000
+fit_rqvae.eval_every_epochs = 50
+fit_rqvae.do_eval = True
+fit_rqvae.save_dir_root = "out/rqvae/{category}"
+
+fit_rqvae.wandb_logging = False
+fit_rqvae.wandb_project = "genrec_rqvae_{category}"
+fit_rqvae.wandb_log_interval = 100

@@ -1,0 +1,59 @@
+# Shared macros for every GenRec config.
+#
+# Defaults are HuggingFace Hub ids, so a fresh checkout runs without extra setup.
+# Point them at a local directory to work offline or pin a revision:
+#
+#   --gin "ITEM_ENCODER='/models_hub/sentence-t5-xl'"
+
+# ---------------------------------------------------------------------------
+# Item text encoders
+# ---------------------------------------------------------------------------
+# The encoder basename is part of the embedding cache filename, so switching
+# encoders produces a separate cache rather than overwriting the old one.
+# Pick one model here; every tokenizer and recommender config reads ITEM_ENCODER.
+# The Python loader also accepts the short names sentence-t5-xl,
+# qwen3-embedding-0.6b, and embeddinggemma-300m.
+SENTENCE_T5_XL = "sentence-transformers/sentence-t5-xl"  # 768-dim
+QWEN3_EMBEDDING_06B = "Qwen/Qwen3-Embedding-0.6B"       # 1024-dim
+EMBEDDINGGEMMA_300M = "google/embeddinggemma-300m"      # 768-dim, gated
+ITEM_ENCODER = %SENTENCE_T5_XL
+
+# ---------------------------------------------------------------------------
+# Item metadata profile (Amazon Reviews 2023 field names)
+# ---------------------------------------------------------------------------
+# 'rich' -> title, price, store, features, categories, description
+#           (the default; the free-text fields give the lowest collision rates)
+# 'lean' -> title, price, store, categories
+#           (short catalogue text only; for ablating the free text)
+ITEM_TEXT_PROFILE = "rich"
+
+# ---------------------------------------------------------------------------
+# Dataset
+# ---------------------------------------------------------------------------
+# Raw downloads land in <root>/raw/<category>, catalogs and embedding caches in
+# <root>/processed/<category>. Build a category first:
+#
+#   python -m genrec.data.amazon --category All_Beauty --k-core 5
+#
+# K_CORE must match the catalog you built, since it selects which one to read.
+# The 2023 dump is unfiltered, so this filtering is part of the pipeline.
+DATASET_ROOT = "dataset/amazon2023"
+K_CORE = 10
+
+# ---------------------------------------------------------------------------
+# Semantic-ID geometry, shared by every tokenizer and both backbones
+# ---------------------------------------------------------------------------
+# The tokenizer emits N_CODEBOOK codes per item, each drawn from CODEBOOK_SIZE
+# options. Two items can still land on the same tuple; with ADD_DISAMBIGUATION the
+# dataset appends one extra code that makes every semantic ID unique, so the
+# recommender can address every item in the catalogue. This is what TIGER does, and
+# it matters more on the 2023 dump, whose catalogues are an order of magnitude
+# larger than the 2014 ones.
+#
+# SEM_ID_DIM must therefore be N_CODEBOOK + 1 when ADD_DISAMBIGUATION is True, and
+# N_CODEBOOK when it is False. gin has no arithmetic, so it is spelled out here; the
+# trainer cross-checks the two and fails fast on a mismatch.
+N_CODEBOOK = 3
+CODEBOOK_SIZE = 256
+ADD_DISAMBIGUATION = True
+SEM_ID_DIM = 4
