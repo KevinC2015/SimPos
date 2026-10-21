@@ -1,6 +1,12 @@
-# SimPos
+<div align="center">
+  <img src="./asset/simpos.png" width="400"/>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3-blue)](https://www.python.org/) [![PyTorch](https://img.shields.io/badge/PyTorch-required-ee4c2c)](https://pytorch.org/) [![License](https://img.shields.io/badge/license-MIT-green)](#license) [![contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat)](../../issues)
+
+  <h4>Position-aware Generative Recommendation</h4>
+</div>
+
+------
 
 **SimPos is a position-encoding method for generative recommendation with
 semantic IDs.** The repository includes the data, tokenization, model, and decoding
