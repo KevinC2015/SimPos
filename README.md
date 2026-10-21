@@ -197,9 +197,10 @@ SimPos/
 
 ## References
 
-- [Meta: Generative Recommenders](https://github.com/meta-recsys/generative-recommenders)
-- [Mamba2: Transformers are SSM](https://github.com/state-spaces/mamba)
-- [Looped Transformers](https://proceedings.mlr.press/v202/giannou23a.html)
+- [TIGER: Recommender Systems with Generative Retrieval](https://arxiv.org/abs/2305.05065)
+- [Amazon Reviews 2023](https://amazon-reviews-2023.github.io/)
+- [STATIC constraint decoding](https://github.com/youtube/static-constraint-decoding)
+- [RQ-VAE Recommender](https://github.com/EdoardoBotta/RQ-VAE-Recommender)
 
 
 ## License
